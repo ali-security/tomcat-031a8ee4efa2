@@ -30,7 +30,9 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import org.apache.catalina.Context;
+import org.apache.catalina.Session;
 import org.apache.catalina.Valve;
+import org.apache.catalina.session.StandardSession;
 import org.apache.catalina.startup.SimpleHttpClient;
 import org.apache.catalina.startup.TesterMapRealm;
 import org.apache.catalina.startup.TesterServlet;
@@ -255,6 +257,24 @@ public class TestFormAuthenticator extends TomcatBaseTest {
         doTest("GET", "GET", NO_100_CONTINUE,
                 CLIENT_USE_COOKIES, SERVER_USE_COOKIES, SERVER_CHANGE_SESSID,
                 CLIENT_USE_HTTP_10);
+    }
+
+
+    @Test
+    public void testSavedRequestURLNotProtocolRelative() {
+        FormAuthenticator authenticator = new FormAuthenticator();
+        // Browsers treat '\' as '/' so all of these would be protocol
+        // relative redirects to the host evil.example
+        String[] uris = new String[] { "//evil.example/", "/\\evil.example/", "\\/evil.example/",
+                "\\\\evil.example/", "//\\evil.example/", "\\evil.example/" };
+        for (String uri : uris) {
+            Session session = new StandardSession(null);
+            SavedRequest saved = new SavedRequest();
+            saved.setRequestURI(uri);
+            saved.setQueryString("foo=bar");
+            session.setNote(Constants.FORM_REQUEST_NOTE, saved);
+            Assert.assertEquals(uri, "/evil.example/?foo=bar", authenticator.savedRequestURL(session));
+        }
     }
 
 
